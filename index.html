@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DocFlow — Thought Flow MVP</title>
+<style>
+:root{
+  --bg:#e9f1fb;
+  --bg2:#dde9f6;
+  --ink:#0d0f12;
+  --muted:#667589;
+  --glass:rgba(255,255,255,.34);
+  --glass-strong:rgba(255,255,255,.52);
+  --glass-border:rgba(255,255,255,.62);
+  --hair:rgba(15,21,27,.14);
+  --shadow:0 14px 40px rgba(34,68,120,.10);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);
+  background:
+    radial-gradient(circle at 8% 0%,rgba(255,255,255,.92),transparent 30%),
+    radial-gradient(circle at 90% 18%,rgba(214,232,255,.55),transparent 24%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+button,input,textarea{font:inherit}
+.shell{width:min(1180px,calc(100% - 24px));margin:auto;padding:14px 0 70px}
+.glass{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(24px) saturate(1.15);
+  box-shadow:var(--shadow);
+}
+.top{
+  position:sticky;top:0;z-index:40;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:18px;margin-bottom:14px
+}
+.brand{font-weight:900;font-size:14px}
+.topRight{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  border:1px solid rgba(10,16,22,.10);
+  background:rgba(255,255,255,.46);
+  border-radius:999px;padding:8px 11px;font-size:12px;color:#38414b;
+  cursor:pointer
+}
+.pill.active{background:#11151a;color:#fff;border-color:#11151a}
+.hero{
+  display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-bottom:14px
+}
+.heroMain,.importer{border-radius:24px;padding:22px}
+.heroMain{min-height:260px;display:flex;flex-direction:column;justify-content:space-between}
+.heroMain:before{content:"";display:block;width:76px;height:2px;background:#11151a;margin-bottom:18px}
+.hero h1{margin:0;font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-1.9px}
+.hero p{max-width:50ch;margin:18px 0 0;font-size:14px;line-height:1.85}
+.importer h3{margin:0 0 10px;font-size:15px}
+.importer p{margin:0 0 12px;font-size:12px;line-height:1.65;color:var(--muted)}
+textarea{
+  width:100%;min-height:150px;resize:vertical;
+  border:1px solid rgba(15,21,27,.12);
+  border-radius:16px;padding:13px;
+  background:rgba(244,249,255,.34);outline:none;color:var(--ink)
+}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.action{
+  border:0;border-radius:12px;padding:10px 12px;cursor:pointer;
+  background:#11151a;color:#fff;font-size:12px
+}
+.action.secondary{
+  color:#20272e;background:rgba(255,255,255,.48);
+  border:1px solid rgba(15,21,27,.10)
+}
+.fileLabel{
+  display:inline-flex;align-items:center;
+  border-radius:12px;padding:10px 12px;
+  background:rgba(255,255,255,.48);
+  border:1px solid rgba(15,21,27,.10);
+  font-size:12px;cursor:pointer
+}
+.fileLabel input{display:none}
+.readerGrid{display:grid;grid-template-columns:1fr 260px;gap:14px;align-items:start}
+.reader{position:relative}
+.track{position:relative;padding-left:26px}
+.track:before{
+  content:"";position:absolute;left:14px;top:5px;bottom:5px;width:1px;
+  background:linear-gradient(180deg,rgba(17,21,26,.08),rgba(17,21,26,.33),rgba(17,21,26,.08))
+}
+.unit{
+  display:grid;grid-template-columns:54px 1fr;gap:14px;margin-bottom:14px;
+  scroll-margin-top:80px
+}
+.num{
+  margin-top:14px;position:relative;z-index:2;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;background:#11151a;color:#fff;font-size:10px;font-weight:800;
+  box-shadow:0 6px 18px rgba(35,66,110,.14)
+}
+.unitCard{
+  border-radius:20px;overflow:hidden;
+  transition:.2s ease;
+}
+.unitCard:hover{transform:translateY(-1px);box-shadow:0 18px 48px rgba(18,28,38,.12)}
+.unitBody{padding:17px 18px}
+.kind{
+  font-size:9px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin-bottom:7px
+}
+.unitText{
+  font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;
+  font-size:20px;line-height:1.72;letter-spacing:.01em;
+  margin:0;color:#15181c
+}
+.unitMeta{
+  display:flex;justify-content:space-between;gap:10px;align-items:center;
+  margin-top:12px;padding-top:10px;border-top:1px solid var(--hair);
+  font-size:10px;color:var(--muted)
+}
+.miniBtn{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0
+}
+.sidebar{position:sticky;top:70px;display:flex;flex-direction:column;gap:12px}
+.sideCard{border-radius:18px;padding:14px}
+.sideCard h4{margin:0 0 8px;font-size:11px;letter-spacing:.8px;text-transform:uppercase}
+.sideCard p,.sideCard li{font-size:11px;line-height:1.65;color:#404852}
+.sideCard ul{margin:0;padding-left:18px}
+.progress{
+  height:5px;border-radius:999px;background:rgba(17,21,26,.08);overflow:hidden;margin-top:8px
+}
+.progress > div{height:100%;width:0;background:#11151a;transition:.2s}
+.original{
+  display:none;border-radius:22px;padding:24px;
+  font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;
+  font-size:17px;line-height:2;background:linear-gradient(180deg, rgba(255,255,255,.42), rgba(240,246,255,.34))
+}
+.original.show{display:block}
+.original p{margin:0 0 1.2em}
+.emptyState{
+  border-radius:22px;padding:26px;text-align:center;color:var(--muted);font-size:13px
+}
+.badge{
+  display:inline-block;padding:5px 8px;border-radius:999px;
+  background:rgba(120,150,190,.10);font-size:10px;color:#434c55;margin-right:6px
+}
+.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted)}
+.fileStatus.error{color:#9b3434}
+@media(max-width:900px){
+  .hero,.readerGrid{grid-template-columns:1fr}
+  .sidebar{position:static}
+}
+@media(max-width:620px){
+  .unitText{font-size:18px}
+  .unit{grid-template-columns:42px 1fr;gap:8px}
+  .track{padding-left:16px}
+  .track:before{left:10px}
+  .num{width:24px;height:24px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top glass">
+    <div class="brand">DocFlow / Thought Flow</div>
+    <div class="topRight">
+      <button class="pill active" id="flowBtn">思想链</button>
+      <button class="pill" id="originalBtn">原文</button>
+      <span class="pill" id="countPill">0 units</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="heroMain glass">
+      <div>
+        <div class="kind">Long-form → Thought Flow</div>
+        <h1>不把文章变短，<br>只让它更容易读下去。</h1>
+      </div>
+      <p>这一版先验证最核心的体验：长文不再以密集段落出现，而是被重排成一条连续的“思想链”。每一个节点是一小段完整意思，而不是机械的一句一屏。</p>
+    </div>
+
+    <div class="importer glass">
+      <h3>导入一段长文</h3>
+      <p>文件会在浏览器本地解析为纯文本，不会上传到服务器。</p>
+      <textarea id="sourceText" placeholder="把文章、书籍片段或长帖粘贴到这里……"></textarea>
+      <div class="actions">
+        <button class="action" id="convertBtn">转换为思想链</button>
+        <button class="action secondary" id="sampleBtn">载入示例</button>
+        <label class="fileLabel">打开 PDF / DOCX / EPUB / TXT / MD
+          <input id="fileInput" type="file" accept=".pdf,.docx,.epub,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/epub+zip,text/plain,text/markdown"/>
+        </label>
+      </div>
+      <div id="fileStatus" class="fileStatus" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="readerGrid">
+    <main class="reader">
+      <div id="flowView" class="track"></div>
+      <article id="originalView" class="original glass"></article>
+      <div id="emptyState" class="emptyState glass">先载入示例，或者粘贴一篇文章试试看。</div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="sideCard glass">
+        <h4>Reading progress</h4>
+        <div><span id="readCount">0</span> / <span id="totalCount">0</span> 个思想单元</div>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+      <div class="sideCard glass">
+        <h4>这一版怎么切</h4>
+        <ul>
+          <li>句号不是唯一边界</li>
+          <li>转折词倾向开启新节点</li>
+          <li>过短句会和上下文合并</li>
+          <li>过长句会按分号 / 冒号拆开</li>
+        </ul>
+      </div>
+      <div class="sideCard glass">
+        <h4>以后 AI 要做什么</h4>
+        <p><span class="badge">论点</span><span class="badge">解释</span><span class="badge">例子</span><span class="badge">转折</span></p>
+        <p>真正上线后，模型不是“摘要”，而是判断语义节拍和论证关系。</p>
+      </div>
+    </aside>
+  </section>
+</div>
+
+<script type="module">
+import * as pdfjsLib from 'pdfjs-dist';
+import mammoth from 'mammoth';
+import JSZip from 'jszip';
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.mjs',
+  import.meta.url
+).toString();
+
+const sample = `我们常常把注意力涣散理解成一种个人意志力的失败。但如果把视角稍微拉远一点，就会发现，注意力并不是只发生在一个人的脑子里。它同时受到设备、界面、平台商业模式和社会节奏的塑造。
+
+社交媒体最重要的变化，并不是让信息变多了，而是改变了信息到达我们的方式。过去，阅读往往有明确的起点和终点；一本书、一篇杂志文章、甚至一份报纸，都暗示着某种边界。现在的信息流却没有终点。下一条内容永远已经准备好。
+
+这并不意味着短内容天然有害。问题在于，当“继续往下滑”成为默认动作时，阅读的单位也跟着发生变化。我们越来越习惯在几秒钟内获得一个新的刺激，却越来越难在一个尚未立即给予反馈的思想上停留。
+
+因此，真正的问题也许不是“我们为什么读不下去”，而是“我们的阅读环境是否仍然支持长时间停留”。如果答案是否定的，那么解决方案就不一定是要求读者更自律。另一种可能是：重新设计长内容的进入方式。
+
+这并不是把书变成短视频，也不是把每篇文章压缩成三条摘要。相反，它试图保留原文的复杂性，同时降低进入每一段文字的心理成本。读者仍然在读作者写下的内容，只是阅读单位被重新组织了。
+
+在这种设计里，一个节点不应该机械地等于一句话。一个完整观点可能需要两三句话，一个转折可能只有半句话，而一个例子可能需要独占一个节点。真正重要的不是标点，而是意义在哪里完成了一次推进。
+
+于是，长文阅读可以被理解成一条思想链：观点出现，随后被解释；解释遇到反例，作者作出修正；修正之后，又进入下一层论证。界面的工作不是替代这条链，而是让它变得更容易被看见。`;
+
+const sourceText = document.getElementById('sourceText');
+const flowView = document.getElementById('flowView');
+const originalView = document.getElementById('originalView');
+const emptyState = document.getElementById('emptyState');
+const convertBtn = document.getElementById('convertBtn');
+const sampleBtn = document.getElementById('sampleBtn');
+const fileInput = document.getElementById('fileInput');
+const flowBtn = document.getElementById('flowBtn');
+const originalBtn = document.getElementById('originalBtn');
+const countPill = document.getElementById('countPill');
+const readCount = document.getElementById('readCount');
+const totalCount = document.getElementById('totalCount');
+const progressBar = document.getElementById('progressBar');
+const fileStatus = document.getElementById('fileStatus');
+
+let units = [];
+let observed = new Set();
+let observer = null;
+
+function fileType(file){
+  const extension = file.name.toLowerCase().split('.').pop();
+  return ['pdf','docx','epub','txt','md'].includes(extension) ? extension : null;
+}
+
+function makeDocument(file, type, text, sections = []){
+  return {name:file.name, type, text:cleanText(text), sections};
+}
+
+async function parsePdf(file){
+  const pdf = await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
+  const pages = [];
+  for(let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++){
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    pages.push(content.items.map(item => item.str).join(' ').trim());
+  }
+  const text = pages.filter(Boolean).join('\n\n');
+  if(!text) throw new Error('这个 PDF 没有可读取的文本层，当前版本不支持扫描 PDF/OCR。');
+  return makeDocument(file, 'pdf', text, pages);
+}
+
+async function parseDocx(file){
+  const result = await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
+  const text = result.value || '';
+  if(!text.trim()) throw new Error('DOCX 中没有可读取的正文文本。');
+  return makeDocument(file, 'docx', text);
+}
+
+function xmlDocument(text, name){
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if(doc.querySelector('parsererror')) throw new Error(`EPUB 的 ${name} XML 无法解析。`);
+  return doc;
+}
+
+function localName(element, name){
+  return [...element.getElementsByTagName('*')].find(node => node.localName === name);
+}
+
+function joinPath(base, relative){
+  const parts = `${base}/${relative}`.split('/');
+  const result = [];
+  for(const part of parts){
+    if(!part || part === '.') continue;
+    if(part === '..') result.pop();
+    else result.push(part);
+  }
+  return result.join('/');
+}
+
+async function parseEpub(file){
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const containerText = await zip.file('META-INF/container.xml')?.async('text');
+  if(!containerText) throw new Error('EPUB 缺少 META-INF/container.xml。');
+  const container = xmlDocument(containerText, 'container.xml');
+  const rootfile = localName(container, 'rootfile');
+  const opfPath = rootfile?.getAttribute('full-path');
+  if(!opfPath) throw new Error('EPUB 找不到 OPF 包文档。');
+  const opfText = await zip.file(opfPath)?.async('text');
+  if(!opfText) throw new Error('EPUB 的 OPF 文件无法读取。');
+  const opf = xmlDocument(opfText, 'OPF');
+  const opfBase = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+  const manifest = new Map([...opf.getElementsByTagName('*')]
+    .filter(node => node.localName === 'item' && node.getAttribute('id'))
+    .map(node => [node.getAttribute('id'), node]));
+  const spine = [...opf.getElementsByTagName('*')]
+    .filter(node => node.localName === 'itemref');
+  const sections = [];
+  for(const itemref of spine){
+    const item = manifest.get(itemref.getAttribute('idref'));
+    if(!item) continue;
+    const mediaType = item.getAttribute('media-type') || '';
+    if(!/xhtml|html|xml/.test(mediaType)) continue;
+    const contentPath = joinPath(opfBase, item.getAttribute('href') || '');
+    const htmlText = await zip.file(contentPath)?.async('text');
+    if(!htmlText) continue;
+    const html = new DOMParser().parseFromString(htmlText, 'text/html');
+    const text = html.body?.textContent?.replace(/\s+/g, ' ').trim() || '';
+    if(text) sections.push(text);
+  }
+  const text = sections.join('\n\n');
+  if(!text) throw new Error('EPUB 中没有可读取的正文文本。');
+  return makeDocument(file, 'epub', text, sections);
+}
+
+async function parseFile(file){
+  const type = fileType(file);
+  if(!type) throw new Error('不支持的文件格式，请选择 PDF、DOCX、EPUB、TXT 或 Markdown。');
+  if(type === 'pdf') return parsePdf(file);
+  if(type === 'docx') return parseDocx(file);
+  if(type === 'epub') return parseEpub(file);
+  return makeDocument(file, type, await file.text());
+}
+
+function cleanText(text){
+  return text.replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+}
+
+function classify(text){
+  const t = text.trim();
+  if (/^(但是|然而|不过|相反|可是|但|而是|因此|所以|于是|换句话说|也就是说|这并不意味着)/.test(t)) return 'turn';
+  if (/例如|比如|举例/.test(t)) return 'example';
+  if (/因此|所以|于是|这意味着|由此/.test(t)) return 'conclusion';
+  if (/为什么|问题|意味着什么/.test(t)) return 'question';
+  return 'thought';
+}
+
+function splitIntoUnits(text){
+  text = cleanText(text);
+  if(!text) return [];
+
+  const paragraphs = text.split(/\n{2,}/).map(p=>p.trim()).filter(Boolean);
+  const result = [];
+
+  for(const para of paragraphs){
+    let rough = para.match(/[^。！？!?；;：:\n]+[。！？!?；;：:]?/g) || [para];
+    rough = rough.map(x=>x.trim()).filter(Boolean);
+
+    let bucket = '';
+    for(let i=0;i<rough.length;i++){
+      let seg = rough[i];
+
+      // Transition words often deserve a fresh beat.
+      const transition = /^(但是|然而|不过|相反|可是|但|而是|因此|所以|于是|换句话说|也就是说|这并不意味着)/.test(seg);
+
+      if(transition && bucket.length >= 26){
+        result.push(bucket.trim());
+        bucket = '';
+      }
+
+      // Short fragments merge forward/backward.
+      if(bucket){
+        bucket += seg;
+      } else {
+        bucket = seg;
+      }
+
+      // Aim for semantic reading beats around 45–110 Chinese chars.
+      if(bucket.length >= 52){
+        const next = rough[i+1] || '';
+        if(bucket.length >= 100 || !next || /^(但是|然而|不过|相反|因此|所以|于是|换句话说|也就是说)/.test(next)){
+          result.push(bucket.trim());
+          bucket = '';
+        }
+      }
+    }
+    if(bucket.trim()) result.push(bucket.trim());
+  }
+
+  // Merge tiny leftovers
+  const merged = [];
+  for(const item of result){
+    if(merged.length && item.length < 22){
+      merged[merged.length-1] += item;
+    } else {
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+function label(kind){
+  return {
+    turn:'转折 / 推进',
+    example:'例子',
+    conclusion:'结论 / 推导',
+    question:'问题',
+    thought:'思想单元'
+  }[kind] || '思想单元';
+}
+
+function render(text){
+  units = splitIntoUnits(text);
+  observed = new Set();
+  flowView.innerHTML = '';
+  originalView.innerHTML = '';
+  emptyState.style.display = units.length ? 'none' : 'block';
+
+  units.forEach((u, idx)=>{
+    const section = document.createElement('section');
+    section.className = 'unit';
+    section.dataset.index = idx;
+    const kind = classify(u);
+    section.innerHTML = `
+      <div class="num">${String(idx+1).padStart(2,'0')}</div>
+      <div class="unitCard glass">
+        <div class="unitBody">
+          <div class="kind">${label(kind)}</div>
+          <p class="unitText">${escapeHtml(u)}</p>
+          <div class="unitMeta">
+            <span>${u.length} 字 · 原文保留</span>
+            <button class="miniBtn" onclick="copyUnit(${idx})">复制</button>
+          </div>
+        </div>
+      </div>`;
+    flowView.appendChild(section);
+  });
+
+  cleanText(text).split(/\n{2,}/).forEach(p=>{
+    const el=document.createElement('p');
+    el.textContent=p;
+    originalView.appendChild(el);
+  });
+
+  countPill.textContent = `${units.length} units`;
+  totalCount.textContent = units.length;
+  readCount.textContent = 0;
+  progressBar.style.width = '0%';
+  initObserver();
+  showFlow();
+}
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+}
+
+function initObserver(){
+  if(observer) observer.disconnect();
+  observer = new IntersectionObserver((entries)=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        observed.add(Number(entry.target.dataset.index));
+      }
+    });
+    readCount.textContent = observed.size;
+    progressBar.style.width = (units.length ? observed.size/units.length*100 : 0) + '%';
+  }, {threshold:.55});
+  document.querySelectorAll('.unit').forEach(el=>observer.observe(el));
+}
+
+function showFlow(){
+  flowView.style.display='block';
+  originalView.classList.remove('show');
+  flowBtn.classList.add('active');
+  originalBtn.classList.remove('active');
+}
+function showOriginal(){
+  flowView.style.display='none';
+  originalView.classList.add('show');
+  flowBtn.classList.remove('active');
+  originalBtn.classList.add('active');
+}
+
+function copyUnit(i){
+  navigator.clipboard?.writeText(units[i]);
+}
+
+convertBtn.addEventListener('click',()=>render(sourceText.value));
+sampleBtn.addEventListener('click',()=>{
+  sourceText.value=sample;
+  render(sample);
+});
+fileInput.addEventListener('change', async (e)=>{
+  const file=e.target.files[0];
+  if(!file) return;
+  fileStatus.className = 'fileStatus';
+  fileStatus.textContent = `正在本地解析：${file.name}`;
+  try{
+    const documentData = await parseFile(file);
+    sourceText.value = documentData.text;
+    render(documentData.text);
+    fileStatus.textContent = `当前文件：${documentData.name} · ${documentData.type.toUpperCase()} · 已完成本地解析`;
+  }catch(error){
+    fileStatus.className = 'fileStatus error';
+    fileStatus.textContent = `解析失败：${error.message || '无法读取该文件。'}`;
+  }finally{
+    fileInput.value = '';
+  }
+});
+flowBtn.addEventListener('click',showFlow);
+originalBtn.addEventListener('click',showOriginal);
+</script>
+</body>
+</html>

@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>DocFlow — Thought Flow MVP</title>
+<style>
+:root{
+  --bg:#e9f1fb;
+  --bg2:#dde9f6;
+  --ink:#0d0f12;
+  --muted:#667589;
+  --glass:rgba(255,255,255,.34);
+  --glass-strong:rgba(255,255,255,.52);
+  --glass-border:rgba(255,255,255,.62);
+  --hair:rgba(15,21,27,.14);
+  --shadow:0 14px 40px rgba(34,68,120,.10);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--ink);
+  background:
+    radial-gradient(circle at 8% 0%,rgba(255,255,255,.92),transparent 30%),
+    radial-gradient(circle at 90% 18%,rgba(214,232,255,.55),transparent 24%),
+    linear-gradient(180deg,var(--bg),var(--bg2));
+  font-family:Inter,ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+button,input,textarea{font:inherit}
+.shell{width:min(1180px,calc(100% - 24px));margin:auto;padding:14px 0 70px}
+.glass{
+  background:var(--glass);
+  border:1px solid var(--glass-border);
+  backdrop-filter:blur(24px) saturate(1.15);
+  box-shadow:var(--shadow);
+}
+.top{
+  position:sticky;top:0;z-index:40;
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:18px;margin-bottom:14px
+}
+.brand{font-weight:900;font-size:14px}
+.topRight{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pill{
+  border:1px solid rgba(10,16,22,.10);
+  background:rgba(255,255,255,.46);
+  border-radius:999px;padding:8px 11px;font-size:12px;color:#38414b;
+  cursor:pointer
+}
+.pill.active{background:#11151a;color:#fff;border-color:#11151a}
+.hero{
+  display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-bottom:14px
+}
+.heroMain,.importer{border-radius:24px;padding:22px}
+.heroMain{min-height:260px;display:flex;flex-direction:column;justify-content:space-between}
+.heroMain:before{content:"";display:block;width:76px;height:2px;background:#11151a;margin-bottom:18px}
+.hero h1{margin:0;font-size:clamp(34px,5vw,58px);line-height:1;letter-spacing:-1.9px}
+.hero p{max-width:50ch;margin:18px 0 0;font-size:14px;line-height:1.85}
+.importer h3{margin:0 0 10px;font-size:15px}
+.importer p{margin:0 0 12px;font-size:12px;line-height:1.65;color:var(--muted)}
+textarea{
+  width:100%;min-height:150px;resize:vertical;
+  border:1px solid rgba(15,21,27,.12);
+  border-radius:16px;padding:13px;
+  background:rgba(244,249,255,.34);outline:none;color:var(--ink)
+}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.action{
+  border:0;border-radius:12px;padding:10px 12px;cursor:pointer;
+  background:#11151a;color:#fff;font-size:12px
+}
+.action.secondary{
+  color:#20272e;background:rgba(255,255,255,.48);
+  border:1px solid rgba(15,21,27,.10)
+}
+.fileLabel{
+  display:inline-flex;align-items:center;
+  border-radius:12px;padding:10px 12px;
+  background:rgba(255,255,255,.48);
+  border:1px solid rgba(15,21,27,.10);
+  font-size:12px;cursor:pointer
+}
+.fileLabel input{display:none}
+.readerGrid{display:grid;grid-template-columns:1fr 260px;gap:14px;align-items:start}
+.reader{position:relative}
+.track{position:relative;padding-left:26px}
+.track:before{
+  content:"";position:absolute;left:14px;top:5px;bottom:5px;width:1px;
+  background:linear-gradient(180deg,rgba(17,21,26,.08),rgba(17,21,26,.33),rgba(17,21,26,.08))
+}
+.unit{
+  display:grid;grid-template-columns:54px 1fr;gap:14px;margin-bottom:14px;
+  scroll-margin-top:80px
+}
+.num{
+  margin-top:14px;position:relative;z-index:2;width:30px;height:30px;border-radius:50%;
+  display:grid;place-items:center;background:#11151a;color:#fff;font-size:10px;font-weight:800;
+  box-shadow:0 6px 18px rgba(35,66,110,.14)
+}
+.unitCard{
+  border-radius:20px;overflow:hidden;
+  transition:.2s ease;
+}
+.unitCard:hover{transform:translateY(-1px);box-shadow:0 18px 48px rgba(18,28,38,.12)}
+.unitBody{padding:17px 18px}
+.kind{
+  font-size:9px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);margin-bottom:7px
+}
+.unitText{
+  font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;
+  font-size:20px;line-height:1.72;letter-spacing:.01em;
+  margin:0;color:#15181c
+}
+.unitMeta{
+  display:flex;justify-content:space-between;gap:10px;align-items:center;
+  margin-top:12px;padding-top:10px;border-top:1px solid var(--hair);
+  font-size:10px;color:var(--muted)
+}
+.miniBtn{
+  border:0;background:transparent;color:var(--muted);cursor:pointer;padding:0
+}
+.sidebar{position:sticky;top:70px;display:flex;flex-direction:column;gap:12px}
+.sideCard{border-radius:18px;padding:14px}
+.sideCard h4{margin:0 0 8px;font-size:11px;letter-spacing:.8px;text-transform:uppercase}
+.sideCard p,.sideCard li{font-size:11px;line-height:1.65;color:#404852}
+.sideCard ul{margin:0;padding-left:18px}
+.progress{
+  height:5px;border-radius:999px;background:rgba(17,21,26,.08);overflow:hidden;margin-top:8px
+}
+.progress > div{height:100%;width:0;background:#11151a;transition:.2s}
+.original{
+  display:none;border-radius:22px;padding:24px;
+  font-family:Georgia,"Times New Roman","Songti SC","STSong",serif;
+  font-size:17px;line-height:2;background:linear-gradient(180deg, rgba(255,255,255,.42), rgba(240,246,255,.34))
+}
+.original.show{display:block}
+.original p{margin:0 0 1.2em}
+.emptyState{
+  border-radius:22px;padding:26px;text-align:center;color:var(--muted);font-size:13px
+}
+.badge{
+  display:inline-block;padding:5px 8px;border-radius:999px;
+  background:rgba(120,150,190,.10);font-size:10px;color:#434c55;margin-right:6px
+}
+.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted)}
+.fileStatus.error{color:#9b3434}
+@media(max-width:900px){
+  .hero,.readerGrid{grid-template-columns:1fr}
+  .sidebar{position:static}
+}
+@media(max-width:620px){
+  .unitText{font-size:18px}
+  .unit{grid-template-columns:42px 1fr;gap:8px}
+  .track{padding-left:16px}
+  .track:before{left:10px}
+  .num{width:24px;height:24px}
+}
+</style>
+  <script type="module" crossorigin src="/assets/index-CrFf1rSR.js"></script>
+</head>
+<body>
+<div class="shell">
+  <header class="top glass">
+    <div class="brand">DocFlow / Thought Flow</div>
+    <div class="topRight">
+      <button class="pill active" id="flowBtn">思想链</button>
+      <button class="pill" id="originalBtn">原文</button>
+      <span class="pill" id="countPill">0 units</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="heroMain glass">
+      <div>
+        <div class="kind">Long-form → Thought Flow</div>
+        <h1>不把文章变短，<br>只让它更容易读下去。</h1>
+      </div>
+      <p>这一版先验证最核心的体验：长文不再以密集段落出现，而是被重排成一条连续的“思想链”。每一个节点是一小段完整意思，而不是机械的一句一屏。</p>
+    </div>
+
+    <div class="importer glass">
+      <h3>导入一段长文</h3>
+      <p>文件会在浏览器本地解析为纯文本，不会上传到服务器。</p>
+      <textarea id="sourceText" placeholder="把文章、书籍片段或长帖粘贴到这里……"></textarea>
+      <div class="actions">
+        <button class="action" id="convertBtn">转换为思想链</button>
+        <button class="action secondary" id="sampleBtn">载入示例</button>
+        <label class="fileLabel">打开 PDF / DOCX / EPUB / TXT / MD
+          <input id="fileInput" type="file" accept=".pdf,.docx,.epub,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/epub+zip,text/plain,text/markdown"/>
+        </label>
+      </div>
+      <div id="fileStatus" class="fileStatus" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section class="readerGrid">
+    <main class="reader">
+      <div id="flowView" class="track"></div>
+      <article id="originalView" class="original glass"></article>
+      <div id="emptyState" class="emptyState glass">先载入示例，或者粘贴一篇文章试试看。</div>
+    </main>
+
+    <aside class="sidebar">
+      <div class="sideCard glass">
+        <h4>Reading progress</h4>
+        <div><span id="readCount">0</span> / <span id="totalCount">0</span> 个思想单元</div>
+        <div class="progress"><div id="progressBar"></div></div>
+      </div>
+      <div class="sideCard glass">
+        <h4>这一版怎么切</h4>
+        <ul>
+          <li>句号不是唯一边界</li>
+          <li>转折词倾向开启新节点</li>
+          <li>过短句会和上下文合并</li>
+          <li>过长句会按分号 / 冒号拆开</li>
+        </ul>
+      </div>
+      <div class="sideCard glass">
+        <h4>以后 AI 要做什么</h4>
+        <p><span class="badge">论点</span><span class="badge">解释</span><span class="badge">例子</span><span class="badge">转折</span></p>
+        <p>真正上线后，模型不是“摘要”，而是判断语义节拍和论证关系。</p>
+      </div>
+    </aside>
+  </section>
+</div>
+
+</body>
+</html>
