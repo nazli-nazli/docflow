@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>DocFlow — Thought Flow MVP</title>
+<title>NeedleLine — Thought Flow</title>
 <style>
 :root{
   --bg:#e9f1fb;
@@ -142,36 +142,77 @@ textarea{
   display:inline-block;padding:5px 8px;border-radius:999px;
   background:rgba(120,150,190,.10);font-size:10px;color:#434c55;margin-right:6px
 }
-.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted)}
+.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .fileStatus.error{color:#9b3434}
+.archiveNote{font-size:12px;color:#53657a;overflow-wrap:anywhere}
+#archiveError{color:#912d35}
+#recent{padding:14px 18px;border-radius:16px;margin-bottom:14px}
+#recent h3{font-size:14px;margin:0 0 8px}
+.recentRow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--hair)}
+.recentRow button{background:none;border:0;color:inherit;font-size:13px;cursor:pointer;padding:14px 0}
+.recentRow button:first-child{display:flex;gap:10px;flex:1;min-width:0;text-align:left;align-items:center}
+.recentRow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.recentRow button:last-child{color:#59687a;padding-left:8px}
+.hasContent #recent{position:fixed;top:76px;left:50%;transform:translateX(-50%);width:min(660px,95%);z-index:41;background:#e9f1fbf5}
+#recentList{max-height:45vh;overflow:auto}
 @media(max-width:900px){
   .hero,.readerGrid{grid-template-columns:1fr}
   .sidebar{position:static}
 }
 @media(max-width:620px){
-  .unitText{font-size:18px}
-  .unit{grid-template-columns:42px 1fr;gap:8px}
-  .track{padding-left:16px}
+  .shell{width:min(100% - 16px,680px);padding-top:8px}
+  .top{padding:9px 10px;margin-bottom:10px;border-radius:15px}
+  .brand{font-size:13px}
+  .topRight{gap:5px}
+  .pill{padding:7px 9px;font-size:11px}
+  .hasContent #countPill{display:none}
+  .hero{gap:8px;margin-bottom:10px}
+  .heroMain{min-height:0;padding:16px;border-radius:18px}
+  .heroMain:before{width:52px;margin-bottom:12px}
+  .hero h1{font-size:clamp(27px,8vw,34px);line-height:1.12;letter-spacing:-.9px}
+  .hero p{margin-top:12px;font-size:12px;line-height:1.7}
+  .importer{padding:14px;border-radius:18px}
+  .hasContent .heroMain,
+  .hasContent .importer > h3,
+  .hasContent .importer > p,
+  .hasContent textarea{display:none}
+  .hasContent .importer{padding:9px 10px;border-radius:14px}
+  .hasContent .actions{margin-top:0}
+  .readerGrid{display:block}
+  .sidebar{display:none}
+  .unitText{font-size:19px;line-height:1.88}
+  .unit{grid-template-columns:31px 1fr;gap:7px;margin-bottom:10px}
+  .unitBody{padding:15px 14px 14px}
+  .track{padding-left:10px}
   .track:before{left:10px}
-  .num{width:24px;height:24px}
+  .num{width:23px;height:23px;margin-top:13px;font-size:9px}
+  .kind{margin-bottom:6px}
+  .unitMeta{margin-top:10px;padding-top:8px}
+  .original{padding:18px 15px;font-size:18px;line-height:1.95;border-radius:18px}
 }
 </style>
 </head>
 <body>
 <div class="shell">
   <header class="top glass">
-    <div class="brand">DocFlow / Thought Flow</div>
+    <div class="brand">NeedleLine</div>
     <div class="topRight">
+      <button class="pill" id="recentBtn" hidden aria-controls="recent" aria-expanded="false">最近阅读</button>
       <button class="pill active" id="flowBtn">思想链</button>
       <button class="pill" id="originalBtn">原文</button>
       <span class="pill" id="countPill">0 units</span>
     </div>
   </header>
 
+  <section class="glass" id="recent" hidden>
+    <h3>最近阅读</h3>
+    <div id="recentList"></div>
+    <div class="archiveNote">存档仅保存在当前浏览器中，清除网站数据后会丢失。</div>
+  </section>
   <section class="hero">
     <div class="heroMain glass">
       <div>
-        <div class="kind">Long-form → Thought Flow</div>
+        <div class="kind">Follow the line of thought.</div>
         <h1>不把文章变短，<br>只让它更容易读下去。</h1>
       </div>
       <p>这一版先验证最核心的体验：长文不再以密集段落出现，而是被重排成一条连续的“思想链”。每一个节点是一小段完整意思，而不是机械的一句一屏。</p>
@@ -189,6 +230,7 @@ textarea{
         </label>
       </div>
       <div id="fileStatus" class="fileStatus" aria-live="polite"></div>
+      <div class="archiveNote" id="archiveError" role="status"></div>
     </div>
   </section>
 
@@ -224,14 +266,8 @@ textarea{
 </div>
 
 <script type="module">
-import * as pdfjsLib from 'pdfjs-dist';
-import mammoth from 'mammoth';
-import JSZip from 'jszip';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
-  'pdfjs-dist/build/pdf.worker.mjs',
-  import.meta.url
-).toString();
+import { loadPdfjs, loadMammoth, loadJSZip } from './src/loaders.js';
+import { initArchive } from './src/archive.js';
 
 const sample = `我们常常把注意力涣散理解成一种个人意志力的失败。但如果把视角稍微拉远一点，就会发现，注意力并不是只发生在一个人的脑子里。它同时受到设备、界面、平台商业模式和社会节奏的塑造。
 
@@ -276,19 +312,185 @@ function makeDocument(file, type, text, sections = []){
 }
 
 async function parsePdf(file){
+  const pdfjsLib = await loadPdfjs();
   const pdf = await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  const pages = [];
+  const pageLayouts = [];
   for(let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++){
     const page = await pdf.getPage(pageNumber);
+    const viewport = page.getViewport({scale:1});
     const content = await page.getTextContent();
-    pages.push(content.items.map(item => item.str).join(' ').trim());
+    pageLayouts.push(layoutPdfPage(content.items, viewport.width, viewport.height));
   }
-  const text = pages.filter(Boolean).join('\n\n');
+  const repeated = findRepeatedFurniture(pageLayouts);
+  const pages = pageLayouts.map(page =>
+    pageToText(page, repeated, pageLayouts.length)
+  ).filter(Boolean);
+  const text = pages.join('\n\n');
   if(!text) throw new Error('这个 PDF 没有可读取的文本层，当前版本不支持扫描 PDF/OCR。');
   return makeDocument(file, 'pdf', text, pages);
 }
 
+function pdfTextItem(item, pageHeight){
+  const transform = item.transform || [1,0,0,1,0,0];
+  const height = Math.abs(transform[3]) || item.height || 10;
+  return {
+    text: item.str || '',
+    x: transform[4] || 0,
+    top: pageHeight - (transform[5] || 0) - height,
+    width: item.width || 0,
+    height
+  };
+}
+
+function layoutPdfPage(items, pageWidth, pageHeight){
+  const textItems = items
+    .filter(item => item.str && item.str.trim())
+    .map(item => pdfTextItem(item, pageHeight));
+  const lines = [];
+
+  textItems.sort((a,b) => a.top - b.top || a.x - b.x).forEach(item => {
+    const previous = lines[lines.length - 1];
+    const tolerance = Math.max(3, Math.min(item.height, previous?.height || item.height) * .55);
+    if(previous && Math.abs(item.top - previous.top) <= tolerance){
+      previous.items.push(item);
+      previous.top = Math.min(previous.top, item.top);
+      previous.height = Math.max(previous.height, item.height);
+    } else {
+      lines.push({top:item.top, height:item.height, items:[item]});
+    }
+  });
+
+  const normalizedLines = lines.map(line => {
+    const sorted = line.items.sort((a,b) => a.x - b.x);
+    const first = sorted[0];
+    const last = sorted[sorted.length - 1];
+    return {
+      text: joinPdfItems(sorted),
+      x: first.x,
+      right: Math.max(...sorted.map(item => item.x + item.width)),
+      top: line.top,
+      bottom: line.top + line.height,
+      height: line.height
+    };
+  }).filter(line => line.text);
+
+  return {pageWidth, pageHeight, lines:orderPdfLines(normalizedLines, pageWidth)};
+}
+
+function joinPdfItems(items){
+  let output = '';
+  let previous;
+  for(const item of items){
+    if(previous){
+      const gap = item.x - (previous.x + previous.width);
+      const hasCjk = /[\u4e00-\u9fff]/.test(previous.text + item.text);
+      if(!hasCjk && gap > Math.max(1, item.height * .12) && !/^[,.;:!?%)\]}]/.test(item.text)) output += ' ';
+    }
+    output += item.text;
+    previous = item;
+  }
+  return normalizePdfText(output);
+}
+
+function normalizePdfText(text){
+  return text
+    .replace(/\u00a0/g, ' ')
+    .replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1')
+    .replace(/([\u4e00-\u9fff])\s+([，。！？；：、）》】’”])/g, '$1$2')
+    .replace(/[ \t\f\v]+/g, ' ')
+    .trim();
+}
+
+function median(values){
+  if(!values.length) return 0;
+  const sorted = [...values].sort((a,b) => a-b);
+  return sorted[Math.floor(sorted.length / 2)];
+}
+
+function orderPdfLines(lines, pageWidth){
+  const body = lines.filter(line => line.text.length >= 8);
+  const left = body.filter(line => line.x < pageWidth * .48);
+  const right = body.filter(line => line.x > pageWidth * .52);
+  const leftEnd = median(left.map(line => line.right));
+  const rightStart = median(right.map(line => line.x));
+  const isTwoColumn = left.length >= 4 && right.length >= 4 && rightStart - leftEnd > pageWidth * .035;
+  const byReadingPosition = (a,b) => a.top - b.top || a.x - b.x;
+  if(!isTwoColumn) return [...lines].sort(byReadingPosition);
+
+  const firstColumnTop = Math.min(...[...left, ...right].map(line => line.top));
+  const preamble = lines.filter(line => line.top < firstColumnTop - Math.max(8, line.height));
+  const leftColumn = left.sort(byReadingPosition);
+  const rightColumn = right.sort(byReadingPosition);
+  const columnLines = new Set([...left, ...right]);
+  const other = lines.filter(line => !columnLines.has(line) && !preamble.includes(line)).sort(byReadingPosition);
+  return [...preamble.sort(byReadingPosition), ...leftColumn, ...rightColumn, ...other];
+}
+
+function furnitureKey(text){
+  return normalizePdfText(text).toLowerCase().replace(/\d+/g, '#');
+}
+
+function isPageNumber(text){
+  return /^(page\s*)?[\d一二三四五六七八九十百千万]+$/i.test(text.trim());
+}
+
+function findRepeatedFurniture(pageLayouts){
+  const occurrences = new Map();
+  pageLayouts.forEach(page => {
+    page.lines.forEach(line => {
+      const position = line.top < page.pageHeight * .14 ? 'top' :
+        line.top > page.pageHeight * .84 ? 'bottom' : null;
+      if(!position || line.text.length > 120) return;
+      const key = `${position}:${furnitureKey(line.text)}`;
+      occurrences.set(key, (occurrences.get(key) || 0) + 1);
+    });
+  });
+  const threshold = Math.max(2, Math.ceil(pageLayouts.length * .5));
+  return new Set([...occurrences.entries()]
+    .filter(([,count]) => count >= threshold)
+    .map(([key]) => key));
+}
+
+function joinPdfLines(lines){
+  let text = '';
+  let previous;
+  for(const line of lines){
+    if(!previous){
+      text = line.text;
+    } else {
+      const gap = line.top - previous.bottom;
+      const paragraphBreak = gap > Math.max(6, previous.height * .85);
+      if(paragraphBreak){
+        text += `\n\n${line.text}`;
+      } else if(/-$/.test(text) && /^[a-z]/.test(line.text)){
+        text = text.slice(0, -1) + line.text;
+      } else if(/[\u4e00-\u9fff]/.test(text + line.text)){
+        text += line.text;
+      } else {
+        text += ` ${line.text}`;
+      }
+    }
+    previous = line;
+  }
+  return text
+    .replace(/[ \t\f\v]+/g, ' ')
+    .replace(/[ \t]*\n[ \t]*/g, '\n')
+    .trim();
+}
+
+function pageToText(page, repeated, pageCount){
+  const lines = page.lines.filter(line => {
+    const topKey = `top:${furnitureKey(line.text)}`;
+    const bottomKey = `bottom:${furnitureKey(line.text)}`;
+    const inFurnitureZone = line.top < page.pageHeight * .14 || line.top > page.pageHeight * .84;
+    return !(inFurnitureZone && (repeated.has(topKey) || repeated.has(bottomKey)))
+      && !(inFurnitureZone && pageCount > 1 && isPageNumber(line.text));
+  });
+  return joinPdfLines(lines);
+}
+
 async function parseDocx(file){
+  const mammoth = await loadMammoth();
   const result = await mammoth.extractRawText({arrayBuffer:await file.arrayBuffer()});
   const text = result.value || '';
   if(!text.trim()) throw new Error('DOCX 中没有可读取的正文文本。');
@@ -305,8 +507,15 @@ function localName(element, name){
   return [...element.getElementsByTagName('*')].find(node => node.localName === name);
 }
 
+function epubEntry(zip,base,href){
+  const path=href.split(/[?#]/,1)[0];
+  let decoded=path;
+  try{ decoded=decodeURIComponent(path); }catch{ /* Literal % in filename. */ }
+  return zip.file(joinPath(base,decoded)) || zip.file(joinPath(base,path));
+}
+
 function joinPath(base, relative){
-  const parts = `${base}/${relative}`.split('/');
+  const parts = (relative.startsWith('/') ? relative : base+'/'+relative).split('/');
   const result = [];
   for(const part of parts){
     if(!part || part === '.') continue;
@@ -317,15 +526,19 @@ function joinPath(base, relative){
 }
 
 async function parseEpub(file){
-  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const JSZip = await loadJSZip();
+  const data = await file.arrayBuffer();
+  let zip;
+  try{ zip = await JSZip.loadAsync(data); }
+  catch{ throw new Error('无法打开 EPUB 压缩包，请检查文件格式或文件是否完整。'); }
   const containerText = await zip.file('META-INF/container.xml')?.async('text');
   if(!containerText) throw new Error('EPUB 缺少 META-INF/container.xml。');
   const container = xmlDocument(containerText, 'container.xml');
   const rootfile = localName(container, 'rootfile');
-  const opfPath = rootfile?.getAttribute('full-path');
-  if(!opfPath) throw new Error('EPUB 找不到 OPF 包文档。');
-  const opfText = await zip.file(opfPath)?.async('text');
-  if(!opfText) throw new Error('EPUB 的 OPF 文件无法读取。');
+  const opfEntry = epubEntry(zip,'',rootfile?.getAttribute('full-path') || '');
+  if(!opfEntry) throw new Error('EPUB 找不到 OPF 包文档。');
+  const opfPath = opfEntry.name;
+  const opfText = await opfEntry.async('text');
   const opf = xmlDocument(opfText, 'OPF');
   const opfBase = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
   const manifest = new Map([...opf.getElementsByTagName('*')]
@@ -334,20 +547,32 @@ async function parseEpub(file){
   const spine = [...opf.getElementsByTagName('*')]
     .filter(node => node.localName === 'itemref');
   const sections = [];
-  for(const itemref of spine){
+  let lastUpdate=0;
+  for(const [index,itemref] of spine.entries()){
+    if(!index || performance.now()-lastUpdate>120){
+      fileStatus.textContent='正在本地读取 EPUB 章节 '+(index+1)+' / '+spine.length;
+      await new Promise(resolve=>setTimeout(resolve,16));
+      lastUpdate=performance.now();
+    }
     const item = manifest.get(itemref.getAttribute('idref'));
     if(!item) continue;
     const mediaType = item.getAttribute('media-type') || '';
     if(!/xhtml|html|xml/.test(mediaType)) continue;
-    const contentPath = joinPath(opfBase, item.getAttribute('href') || '');
-    const htmlText = await zip.file(contentPath)?.async('text');
+    const entry = epubEntry(zip,opfBase,item.getAttribute('href') || '');
+    const htmlText = await entry?.async('text');
     if(!htmlText) continue;
     const html = new DOMParser().parseFromString(htmlText, 'text/html');
-    const text = html.body?.textContent?.replace(/\s+/g, ' ').trim() || '';
+    html.body.querySelectorAll('script,style,noscript,template').forEach(el=>el.remove());
+    html.body.querySelectorAll('p,div,h1,h2,h3,h4,h5,h6,li,br,blockquote,section,tr')
+      .forEach(el=>el.after('\n\n'));
+    const text = html.body.textContent.split(/\n{2,}/)
+      .map(line=>line.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n\n');
     if(text) sections.push(text);
   }
   const text = sections.join('\n\n');
-  if(!text) throw new Error('EPUB 中没有可读取的正文文本。');
+  if(!text) throw new Error('EPUB 未找到可读正文，请检查章节文件。暂不支持图片书和 DRM 加密书。');
+  fileStatus.textContent='已读取 '+sections.length+' 个章节，正在生成思想链…';
+  await new Promise(resolve=>setTimeout(resolve,16));
   return makeDocument(file, 'epub', text, sections);
 }
 
@@ -364,12 +589,33 @@ function cleanText(text){
   return text.replace(/\r/g,'').replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
 }
 
+const boundaryPattern = /^(但是|然而|不过|相反|可是|但|而是|因此|所以|于是|换句话说|也就是说|总之|由此|however\b|therefore\b|thus\b|but\b|in other words\b|for example\b|for instance\b)/i;
+const conclusionPattern = /^(因此|所以|于是|这意味着|由此|总之|therefore\b|thus\b|in conclusion\b|as a result\b)/i;
+const examplePattern = /^(例如|比如|举例|for example\b|for instance\b|e\.g\.\b|such as\b|[-•*]|\(?[a-z0-9]+[.)]\s)/i;
+
+function isHeading(text){
+  const t = text.trim();
+  return /^#{1,6}\s+/.test(t)
+    || /^(第[一二三四五六七八九十百千万0-9]+[章节部分篇卷]|chapter\s+[0-9ivxl]+|part\s+[0-9ivxl]+)/i.test(t)
+    || (t.length <= 48 && !/[。！？!?；;:]$/.test(t) && /[\u4e00-\u9fffA-Za-z]/.test(t));
+}
+
+function sentencePieces(paragraph){
+  if(typeof Intl !== 'undefined' && Intl.Segmenter){
+    const locale = /[\u4e00-\u9fff]/.test(paragraph) ? 'zh' : 'en';
+    return [...new Intl.Segmenter(locale, {granularity:'sentence'}).segment(paragraph)]
+      .map(item => item.segment.trim()).filter(Boolean);
+  }
+  return paragraph.match(/[^。！？!?]+[。！？!?]?/g)?.map(x=>x.trim()).filter(Boolean) || [paragraph];
+}
+
 function classify(text){
   const t = text.trim();
-  if (/^(但是|然而|不过|相反|可是|但|而是|因此|所以|于是|换句话说|也就是说|这并不意味着)/.test(t)) return 'turn';
-  if (/例如|比如|举例/.test(t)) return 'example';
-  if (/因此|所以|于是|这意味着|由此/.test(t)) return 'conclusion';
-  if (/为什么|问题|意味着什么/.test(t)) return 'question';
+  if (isHeading(t)) return 'heading';
+  if (examplePattern.test(t)) return 'example';
+  if (conclusionPattern.test(t)) return 'conclusion';
+  if (boundaryPattern.test(t)) return 'turn';
+  if (/为什么|问题|意味着什么|why\b|question\b/i.test(t)) return 'question';
   return 'thought';
 }
 
@@ -381,45 +627,57 @@ function splitIntoUnits(text){
   const result = [];
 
   for(const para of paragraphs){
-    let rough = para.match(/[^。！？!?；;：:\n]+[。！？!?；;：:]?/g) || [para];
-    rough = rough.map(x=>x.trim()).filter(Boolean);
+    if(isHeading(para)){
+      result.push(para.replace(/^#{1,6}\s+/, '').trim());
+      continue;
+    }
+
+    const rough = sentencePieces(para);
 
     let bucket = '';
+    let sentenceCount = 0;
+    let evidenceGroup = false;
+
+    const flush = ()=>{
+      if(bucket.trim()) result.push(bucket.trim());
+      bucket = '';
+      sentenceCount = 0;
+      evidenceGroup = false;
+    };
+
     for(let i=0;i<rough.length;i++){
-      let seg = rough[i];
+      const seg = rough[i];
+      const next = rough[i+1] || '';
+      const boundary = boundaryPattern.test(seg);
+      const example = examplePattern.test(seg);
+      const nextExample = examplePattern.test(next);
+      const short = seg.replace(/\s/g,'').length < 18;
 
-      // Transition words often deserve a fresh beat.
-      const transition = /^(但是|然而|不过|相反|可是|但|而是|因此|所以|于是|换句话说|也就是说|这并不意味着)/.test(seg);
+      // A transition starts a new thought once the previous thought has content.
+      if(bucket && boundary && !short && sentenceCount >= 1) flush();
 
-      if(transition && bucket.length >= 26){
-        result.push(bucket.trim());
-        bucket = '';
-      }
+      // Consecutive examples/list items stay together as one evidence beat.
+      if(bucket && evidenceGroup && !example && !short) flush();
 
-      // Short fragments merge forward/backward.
-      if(bucket){
-        bucket += seg;
-      } else {
-        bucket = seg;
-      }
+      if(bucket) bucket += /[\u4e00-\u9fff]/.test(bucket + seg) ? seg : ` ${seg}`;
+      else bucket = seg;
+      sentenceCount++;
+      evidenceGroup = evidenceGroup || example || nextExample;
 
-      // Aim for semantic reading beats around 45–110 Chinese chars.
-      if(bucket.length >= 52){
-        const next = rough[i+1] || '';
-        if(bucket.length >= 100 || !next || /^(但是|然而|不过|相反|因此|所以|于是|换句话说|也就是说)/.test(next)){
-          result.push(bucket.trim());
-          bucket = '';
-        }
-      }
+      const tooLong = bucket.replace(/\s/g,'').length >= 150;
+      const ready = sentenceCount >= 3;
+      const naturalStop = sentenceCount >= 1 && !short && !next && !nextExample;
+      if(tooLong || ready || naturalStop) flush();
     }
-    if(bucket.trim()) result.push(bucket.trim());
+    flush();
   }
 
-  // Merge tiny leftovers
+  // Merge tiny leftovers, except headings which are intentional standalone units.
   const merged = [];
   for(const item of result){
-    if(merged.length && item.length < 22){
-      merged[merged.length-1] += item;
+    if(merged.length && item.length < 22 && !isHeading(item) && !isHeading(merged[merged.length-1])){
+      const joiner = /[\u4e00-\u9fff]/.test(item + merged[merged.length-1]) ? '' : ' ';
+      merged[merged.length-1] += joiner + item;
     } else {
       merged.push(item);
     }
@@ -429,6 +687,7 @@ function splitIntoUnits(text){
 
 function label(kind){
   return {
+    heading:'章节 / 标题',
     turn:'转折 / 推进',
     example:'例子',
     conclusion:'结论 / 推导',
@@ -440,6 +699,7 @@ function label(kind){
 function render(text){
   units = splitIntoUnits(text);
   observed = new Set();
+  document.body.classList.toggle('hasContent', units.length > 0);
   flowView.innerHTML = '';
   originalView.innerHTML = '';
   emptyState.style.display = units.length ? 'none' : 'block';
@@ -513,30 +773,45 @@ function copyUnit(i){
   navigator.clipboard?.writeText(units[i]);
 }
 
-convertBtn.addEventListener('click',()=>render(sourceText.value));
+const archive = initArchive({
+  display(doc){
+    sourceText.value = doc.text;
+    render(doc.text);
+    fileStatus.className = 'fileStatus';
+    fileStatus.textContent = `当前文件：${doc.name} · ${doc.type.toUpperCase()} · 仅保存在当前浏览器中`;
+  },
+  showFlow, showOriginal
+});
+convertBtn.addEventListener('click',()=>{
+  if(!archive.reopen(sourceText.value)){
+    archive.leave();
+    render(sourceText.value);
+  }
+});
 sampleBtn.addEventListener('click',()=>{
+  archive.leave();
   sourceText.value=sample;
   render(sample);
 });
 fileInput.addEventListener('change', async (e)=>{
   const file=e.target.files[0];
   if(!file) return;
+  fileInput.disabled=true;
   fileStatus.className = 'fileStatus';
   fileStatus.textContent = `正在本地解析：${file.name}`;
   try{
     const documentData = await parseFile(file);
-    sourceText.value = documentData.text;
-    render(documentData.text);
-    fileStatus.textContent = `当前文件：${documentData.name} · ${documentData.type.toUpperCase()} · 已完成本地解析`;
+    await archive.add(documentData);
   }catch(error){
     fileStatus.className = 'fileStatus error';
     fileStatus.textContent = `解析失败：${error.message || '无法读取该文件。'}`;
   }finally{
     fileInput.value = '';
+    fileInput.disabled=false;
   }
 });
-flowBtn.addEventListener('click',showFlow);
-originalBtn.addEventListener('click',showOriginal);
+flowBtn.addEventListener('click',()=>archive.switchMode('flow'));
+originalBtn.addEventListener('click',()=>archive.switchMode('original'));
 </script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>DocFlow — Thought Flow MVP</title>
+<title>NeedleLine — Thought Flow</title>
 <style>
 :root{
   --bg:#e9f1fb;
@@ -142,37 +142,78 @@ textarea{
   display:inline-block;padding:5px 8px;border-radius:999px;
   background:rgba(120,150,190,.10);font-size:10px;color:#434c55;margin-right:6px
 }
-.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted)}
+.fileStatus{margin-top:10px;min-height:18px;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 .fileStatus.error{color:#9b3434}
+.archiveNote{font-size:12px;color:#53657a;overflow-wrap:anywhere}
+#archiveError{color:#912d35}
+#recent{padding:14px 18px;border-radius:16px;margin-bottom:14px}
+#recent h3{font-size:14px;margin:0 0 8px}
+.recentRow{display:flex;align-items:center;gap:8px;border-top:1px solid var(--hair)}
+.recentRow button{background:none;border:0;color:inherit;font-size:13px;cursor:pointer;padding:14px 0}
+.recentRow button:first-child{display:flex;gap:10px;flex:1;min-width:0;text-align:left;align-items:center}
+.recentRow span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.recentRow button:last-child{color:#59687a;padding-left:8px}
+.hasContent #recent{position:fixed;top:76px;left:50%;transform:translateX(-50%);width:min(660px,95%);z-index:41;background:#e9f1fbf5}
+#recentList{max-height:45vh;overflow:auto}
 @media(max-width:900px){
   .hero,.readerGrid{grid-template-columns:1fr}
   .sidebar{position:static}
 }
 @media(max-width:620px){
-  .unitText{font-size:18px}
-  .unit{grid-template-columns:42px 1fr;gap:8px}
-  .track{padding-left:16px}
+  .shell{width:min(100% - 16px,680px);padding-top:8px}
+  .top{padding:9px 10px;margin-bottom:10px;border-radius:15px}
+  .brand{font-size:13px}
+  .topRight{gap:5px}
+  .pill{padding:7px 9px;font-size:11px}
+  .hasContent #countPill{display:none}
+  .hero{gap:8px;margin-bottom:10px}
+  .heroMain{min-height:0;padding:16px;border-radius:18px}
+  .heroMain:before{width:52px;margin-bottom:12px}
+  .hero h1{font-size:clamp(27px,8vw,34px);line-height:1.12;letter-spacing:-.9px}
+  .hero p{margin-top:12px;font-size:12px;line-height:1.7}
+  .importer{padding:14px;border-radius:18px}
+  .hasContent .heroMain,
+  .hasContent .importer > h3,
+  .hasContent .importer > p,
+  .hasContent textarea{display:none}
+  .hasContent .importer{padding:9px 10px;border-radius:14px}
+  .hasContent .actions{margin-top:0}
+  .readerGrid{display:block}
+  .sidebar{display:none}
+  .unitText{font-size:19px;line-height:1.88}
+  .unit{grid-template-columns:31px 1fr;gap:7px;margin-bottom:10px}
+  .unitBody{padding:15px 14px 14px}
+  .track{padding-left:10px}
   .track:before{left:10px}
-  .num{width:24px;height:24px}
+  .num{width:23px;height:23px;margin-top:13px;font-size:9px}
+  .kind{margin-bottom:6px}
+  .unitMeta{margin-top:10px;padding-top:8px}
+  .original{padding:18px 15px;font-size:18px;line-height:1.95;border-radius:18px}
 }
 </style>
-  <script type="module" crossorigin src="/assets/index-CrFf1rSR.js"></script>
+  <script type="module" crossorigin src="/assets/index-UG7gpbWX.js"></script>
 </head>
 <body>
 <div class="shell">
   <header class="top glass">
-    <div class="brand">DocFlow / Thought Flow</div>
+    <div class="brand">NeedleLine</div>
     <div class="topRight">
+      <button class="pill" id="recentBtn" hidden aria-controls="recent" aria-expanded="false">最近阅读</button>
       <button class="pill active" id="flowBtn">思想链</button>
       <button class="pill" id="originalBtn">原文</button>
       <span class="pill" id="countPill">0 units</span>
     </div>
   </header>
 
+  <section class="glass" id="recent" hidden>
+    <h3>最近阅读</h3>
+    <div id="recentList"></div>
+    <div class="archiveNote">存档仅保存在当前浏览器中，清除网站数据后会丢失。</div>
+  </section>
   <section class="hero">
     <div class="heroMain glass">
       <div>
-        <div class="kind">Long-form → Thought Flow</div>
+        <div class="kind">Follow the line of thought.</div>
         <h1>不把文章变短，<br>只让它更容易读下去。</h1>
       </div>
       <p>这一版先验证最核心的体验：长文不再以密集段落出现，而是被重排成一条连续的“思想链”。每一个节点是一小段完整意思，而不是机械的一句一屏。</p>
@@ -190,6 +231,7 @@ textarea{
         </label>
       </div>
       <div id="fileStatus" class="fileStatus" aria-live="polite"></div>
+      <div class="archiveNote" id="archiveError" role="status"></div>
     </div>
   </section>
 
