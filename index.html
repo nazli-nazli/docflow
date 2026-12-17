@@ -312,181 +312,32 @@ function makeDocument(file, type, text, sections = []){
 }
 
 async function parsePdf(file){
-  const pdfjsLib = await loadPdfjs();
-  const pdf = await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;
-  const pageLayouts = [];
-  for(let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++){
-    const page = await pdf.getPage(pageNumber);
-    const viewport = page.getViewport({scale:1});
-    const content = await page.getTextContent();
-    pageLayouts.push(layoutPdfPage(content.items, viewport.width, viewport.height));
-  }
-  const repeated = findRepeatedFurniture(pageLayouts);
-  const pages = pageLayouts.map(page =>
-    pageToText(page, repeated, pageLayouts.length)
-  ).filter(Boolean);
-  const text = pages.join('\n\n');
-  if(!text) throw new Error('这个 PDF 没有可读取的文本层，当前版本不支持扫描 PDF/OCR。');
-  return makeDocument(file, 'pdf', text, pages);
-}
-
-function pdfTextItem(item, pageHeight){
-  const transform = item.transform || [1,0,0,1,0,0];
-  const height = Math.abs(transform[3]) || item.height || 10;
-  return {
-    text: item.str || '',
-    x: transform[4] || 0,
-    top: pageHeight - (transform[5] || 0) - height,
-    width: item.width || 0,
-    height
-  };
-}
-
-function layoutPdfPage(items, pageWidth, pageHeight){
-  const textItems = items
-    .filter(item => item.str && item.str.trim())
-    .map(item => pdfTextItem(item, pageHeight));
-  const lines = [];
-
-  textItems.sort((a,b) => a.top - b.top || a.x - b.x).forEach(item => {
-    const previous = lines[lines.length - 1];
-    const tolerance = Math.max(3, Math.min(item.height, previous?.height || item.height) * .55);
-    if(previous && Math.abs(item.top - previous.top) <= tolerance){
-      previous.items.push(item);
-      previous.top = Math.min(previous.top, item.top);
-      previous.height = Math.max(previous.height, item.height);
-    } else {
-      lines.push({top:item.top, height:item.height, items:[item]});
-    }
+  const [pdfjsLib,{layoutPdfPage,extractPages}] = await Promise.all([
+    loadPdfjs(), import('./src/pdfLayout.js')
+  ]);
+  const task = pdfjsLib.getDocument({
+    data:await file.arrayBuffer(),
+    cMapUrl:new URL(import.meta.env.BASE_URL+'cmaps/',document.baseURI).href,
+    cMapPacked:true
   });
-
-  const normalizedLines = lines.map(line => {
-    const sorted = line.items.sort((a,b) => a.x - b.x);
-    const first = sorted[0];
-    const last = sorted[sorted.length - 1];
-    return {
-      text: joinPdfItems(sorted),
-      x: first.x,
-      right: Math.max(...sorted.map(item => item.x + item.width)),
-      top: line.top,
-      bottom: line.top + line.height,
-      height: line.height
-    };
-  }).filter(line => line.text);
-
-  return {pageWidth, pageHeight, lines:orderPdfLines(normalizedLines, pageWidth)};
-}
-
-function joinPdfItems(items){
-  let output = '';
-  let previous;
-  for(const item of items){
-    if(previous){
-      const gap = item.x - (previous.x + previous.width);
-      const hasCjk = /[\u4e00-\u9fff]/.test(previous.text + item.text);
-      if(!hasCjk && gap > Math.max(1, item.height * .12) && !/^[,.;:!?%)\]}]/.test(item.text)) output += ' ';
+  try{
+    const pdf = await task.promise;
+    const layouts = [];
+    for(let number=1; number<=pdf.numPages; number++){
+      fileStatus.textContent = '正在本地读取 PDF 第 '+number+' / '+pdf.numPages+' 页';
+      const page = await pdf.getPage(number);
+      const viewport = page.getViewport({scale:1});
+      const content = await page.getTextContent();
+      layouts.push(layoutPdfPage(content.items,viewport));
+      page.cleanup();
     }
-    output += item.text;
-    previous = item;
+    const pages = extractPages(layouts);
+    const text = pages.filter(Boolean).join('\n\n');
+    if(!text) throw new Error('未提取到文字。可能是扫描件或缺少字符映射，当前版本不支持 OCR。');
+    return makeDocument(file,'pdf',text,pages);
+  }finally{
+    await task.destroy();
   }
-  return normalizePdfText(output);
-}
-
-function normalizePdfText(text){
-  return text
-    .replace(/\u00a0/g, ' ')
-    .replace(/([\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])/g, '$1')
-    .replace(/([\u4e00-\u9fff])\s+([，。！？；：、）》】’”])/g, '$1$2')
-    .replace(/[ \t\f\v]+/g, ' ')
-    .trim();
-}
-
-function median(values){
-  if(!values.length) return 0;
-  const sorted = [...values].sort((a,b) => a-b);
-  return sorted[Math.floor(sorted.length / 2)];
-}
-
-function orderPdfLines(lines, pageWidth){
-  const body = lines.filter(line => line.text.length >= 8);
-  const left = body.filter(line => line.x < pageWidth * .48);
-  const right = body.filter(line => line.x > pageWidth * .52);
-  const leftEnd = median(left.map(line => line.right));
-  const rightStart = median(right.map(line => line.x));
-  const isTwoColumn = left.length >= 4 && right.length >= 4 && rightStart - leftEnd > pageWidth * .035;
-  const byReadingPosition = (a,b) => a.top - b.top || a.x - b.x;
-  if(!isTwoColumn) return [...lines].sort(byReadingPosition);
-
-  const firstColumnTop = Math.min(...[...left, ...right].map(line => line.top));
-  const preamble = lines.filter(line => line.top < firstColumnTop - Math.max(8, line.height));
-  const leftColumn = left.sort(byReadingPosition);
-  const rightColumn = right.sort(byReadingPosition);
-  const columnLines = new Set([...left, ...right]);
-  const other = lines.filter(line => !columnLines.has(line) && !preamble.includes(line)).sort(byReadingPosition);
-  return [...preamble.sort(byReadingPosition), ...leftColumn, ...rightColumn, ...other];
-}
-
-function furnitureKey(text){
-  return normalizePdfText(text).toLowerCase().replace(/\d+/g, '#');
-}
-
-function isPageNumber(text){
-  return /^(page\s*)?[\d一二三四五六七八九十百千万]+$/i.test(text.trim());
-}
-
-function findRepeatedFurniture(pageLayouts){
-  const occurrences = new Map();
-  pageLayouts.forEach(page => {
-    page.lines.forEach(line => {
-      const position = line.top < page.pageHeight * .14 ? 'top' :
-        line.top > page.pageHeight * .84 ? 'bottom' : null;
-      if(!position || line.text.length > 120) return;
-      const key = `${position}:${furnitureKey(line.text)}`;
-      occurrences.set(key, (occurrences.get(key) || 0) + 1);
-    });
-  });
-  const threshold = Math.max(2, Math.ceil(pageLayouts.length * .5));
-  return new Set([...occurrences.entries()]
-    .filter(([,count]) => count >= threshold)
-    .map(([key]) => key));
-}
-
-function joinPdfLines(lines){
-  let text = '';
-  let previous;
-  for(const line of lines){
-    if(!previous){
-      text = line.text;
-    } else {
-      const gap = line.top - previous.bottom;
-      const paragraphBreak = gap > Math.max(6, previous.height * .85);
-      if(paragraphBreak){
-        text += `\n\n${line.text}`;
-      } else if(/-$/.test(text) && /^[a-z]/.test(line.text)){
-        text = text.slice(0, -1) + line.text;
-      } else if(/[\u4e00-\u9fff]/.test(text + line.text)){
-        text += line.text;
-      } else {
-        text += ` ${line.text}`;
-      }
-    }
-    previous = line;
-  }
-  return text
-    .replace(/[ \t\f\v]+/g, ' ')
-    .replace(/[ \t]*\n[ \t]*/g, '\n')
-    .trim();
-}
-
-function pageToText(page, repeated, pageCount){
-  const lines = page.lines.filter(line => {
-    const topKey = `top:${furnitureKey(line.text)}`;
-    const bottomKey = `bottom:${furnitureKey(line.text)}`;
-    const inFurnitureZone = line.top < page.pageHeight * .14 || line.top > page.pageHeight * .84;
-    return !(inFurnitureZone && (repeated.has(topKey) || repeated.has(bottomKey)))
-      && !(inFurnitureZone && pageCount > 1 && isPageNumber(line.text));
-  });
-  return joinPdfLines(lines);
 }
 
 async function parseDocx(file){
